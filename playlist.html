@@ -143,6 +143,9 @@ li a:focus-visible{box-shadow:0 0 0 2px var(--coral)}
     return JSON.parse(text);
   }
 
+  // Opening another playlist link in the same tab only changes the part after "#": show that playlist.
+  addEventListener("hashchange", () => location.reload());
+
   (async () => {
     let data;
     try { data = await decode(location.hash.slice(1)); } catch { data = null; }
