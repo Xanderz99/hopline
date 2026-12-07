@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Listen on Hopline</title>
+<meta name="description" content="Open this song in the music app you use.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d5c66'/%3E%3Cpath d='M16 40 C21 12 43 12 48 40' fill='none' stroke='%23ff6b4a' stroke-width='5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='41' r='6' fill='%23fff'/%3E%3Ccircle cx='48' cy='41' r='6' fill='%23ff6b4a'/%3E%3C/svg%3E">
+<style>
+/* Hopline song page: one card, artwork on top, a button for every app. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef4f4,#071b1e);--card:light-dark(#ffffff,#0e2a2e);--ink:light-dark(#10201f,#e9f3f2);
+  --muted:light-dark(#5b6d6c,#9db4b2);--line:light-dark(#dbe6e5,#1d3d41);--teal:#0d5c66;--coral:#ff6b4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+  font:16px/1.5 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  display:flex;justify-content:center;
+  padding:max(24px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(32px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+main{width:100%;max-width:440px}
+.card{background:var(--card);border-radius:28px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(7,40,45,.45)}
+.art{position:relative;aspect-ratio:1;background:linear-gradient(135deg,var(--teal),var(--coral))}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.art svg{position:absolute;inset:30%;width:40%;height:40%;opacity:.9}
+.head{padding:20px 22px 6px}
+h1{font:700 26px/1.15 "Inter",system-ui,sans-serif;margin:0;text-wrap:balance;letter-spacing:-.01em}
+.by{color:var(--muted);font-size:17px;margin-top:4px}
+.note{margin:14px 0 0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--coral) 12%,transparent);font-size:15px}
+.note b{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:2px}
+ul{list-style:none;margin:10px 0 0;padding:6px 12px 14px}
+li a{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 10px;border-radius:14px;color:inherit;text-decoration:none}
+li a:hover,li a:focus-visible{background:color-mix(in srgb,var(--teal) 10%,transparent);outline:none}
+li a:focus-visible{box-shadow:0 0 0 2px var(--coral)}
+li+li{border-top:1px solid var(--line)}
+.dot{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font:700 12px/1 system-ui,sans-serif}
+.name{flex:1;font-weight:600}
+.go{font-size:14px;font-weight:600;color:var(--coral);white-space:nowrap}
+.go.search{color:var(--muted);font-weight:500}
+.foot{text-align:center;color:var(--muted);font-size:13px;margin-top:18px}
+.foot a{color:inherit}
+.empty{padding:28px 22px;text-align:center}
+@media (prefers-reduced-motion:no-preference){.card{animation:rise .35s ease-out}@keyframes rise{from{transform:translateY(8px);opacity:.6}}}
+</style>
+</head>
+<body>
+<main>
+  <div class="card" id="card">
+    <div class="art" id="art">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M9 18.5A2.5 2.5 0 1 1 6.5 16c.17 0 .34.02.5.05V5l12-2v12.5a2.5 2.5 0 1 1-2-2.45V7.1L9 8.43z"/></svg>
+    </div>
+    <div class="head">
+      <h1 id="title">A song for you</h1>
+      <div class="by" id="artist"></div>
+      <div class="note" id="note" hidden><b id="from">A note</b><span id="msg"></span></div>
+    </div>
+    <ul id="apps" aria-label="Open in"></ul>
+  </div>
+  <p class="foot">Pick the app you use. Shared with Hopline.</p>
+</main>
+<script>
+{
+  // Each service: short key used in the link, the hosts a direct link may point to, and a search fallback.
+  const APPS = [
+    {k:"sp", name:"Spotify", c:"#1db954", s:"Sp", hosts:["open.spotify.com","spotify.link"], search:q=>"https://open.spotify.com/search/"+q},
+    {k:"am", name:"Apple Music", c:"#fa2d55", s:"Am", hosts:["music.apple.com","geo.music.apple.com"], search:q=>"https://music.apple.com/search?term="+q},
+    {k:"ym", name:"YouTube Music", c:"#f01a1a", s:"YM", hosts:["music.youtube.com"], search:q=>"https://music.youtube.com/search?q="+q},
+    {k:"yt", name:"YouTube", c:"#cc1a1a", s:"YT", hosts:["www.youtube.com","youtube.com","youtu.be"], search:q=>"https://www.youtube.com/results?search_query="+q},
+    {k:"ti", name:"TIDAL", c:"#3a3a3a", s:"Ti", hosts:["listen.tidal.com","tidal.com"], search:q=>"https://listen.tidal.com/search?q="+q},
+    {k:"az", name:"Amazon Music", c:"#268cd9", s:"Az", hosts:["music.amazon.com","music.amazon.co.uk","amazon.com"], search:q=>"https://music.amazon.com/search/"+q},
+    {k:"dz", name:"Deezer", c:"#994ce6", s:"Dz", hosts:["www.deezer.com","deezer.com","deezer.page.link"], search:q=>"https://www.deezer.com/search/"+q},
+    {k:"sc", name:"SoundCloud", c:"#ff731a", s:"SC", hosts:["soundcloud.com","on.soundcloud.com"], search:q=>"https://soundcloud.com/search?q="+q},
+    {k:"pa", name:"Pandora", c:"#3366f2", s:"Pa", hosts:["www.pandora.com","pandora.com"], search:q=>"https://www.pandora.com/search/"+q+"/all"},
+  ];
+  const ART_HOSTS = [".mzstatic.com",".scdn.co",".dzcdn.net",".ytimg.com",".tidal.com"];
+
+  const p = new URLSearchParams(location.search || location.hash.slice(1));
+  const clip = (v, n) => (v || "").trim().slice(0, n);
+  const safe = (raw, hosts) => {
+    try {
+      const u = new URL(raw);
+      if (u.protocol !== "https:") return null;
+      return hosts.some(h => h.startsWith(".") ? u.hostname.endsWith(h) : u.hostname === h) ? u.href : null;
+    } catch { return null; }
+  };
+
+  const title = clip(p.get("t"), 200), artist = clip(p.get("a"), 200), note = clip(p.get("n"), 280), from = clip(p.get("f"), 60);
+  const q = encodeURIComponent((title + " " + artist).trim());
+
+  if (title) {
+    document.getElementById("title").textContent = title;
+    document.title = artist ? `${title} by ${artist}` : title;
+  }
+  document.getElementById("artist").textContent = artist;
+  if (note) {
+    document.getElementById("note").hidden = false;
+    document.getElementById("msg").textContent = note;
+    document.getElementById("from").textContent = from ? `From ${from}` : "A note";
+  }
+
+  const art = safe(p.get("art"), ART_HOSTS);
+  if (art) {
+    const img = new Image();
+    img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.onload = () => { const box = document.getElementById("art"); box.textContent = ""; box.append(img); };
+    img.src = art;
+  }
+
+  const list = document.getElementById("apps");
+  if (!title) {
+    list.outerHTML = '<p class="empty">This link is missing its song details. Ask whoever sent it to share it again from Hopline.</p>';
+  } else {
+    // Direct matches first, then searches, keeping the service order within each group.
+    const rows = APPS.map(a => ({a, url: safe(p.get(a.k), a.hosts)}));
+    rows.sort((x, y) => (!!y.url) - (!!x.url));
+    for (const {a, url} of rows) {
+      const li = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = url || a.search(q);
+      link.rel = "noopener noreferrer";
+      const dot = document.createElement("span");
+      dot.className = "dot"; dot.style.background = a.c; dot.textContent = a.s; dot.setAttribute("aria-hidden", "true");
+      const name = document.createElement("span");
+      name.className = "name"; name.textContent = a.name;
+      const go = document.createElement("span");
+      go.className = "go" + (url ? "" : " search"); go.textContent = url ? "Play" : "Search";
+      link.append(dot, name, go);
+      link.setAttribute("aria-label", `${url ? "Play" : "Search for"} ${title} on ${a.name}`);
+      li.append(link);
+      list.append(li);
+    }
+  }
+}
+</script>
+</body>
+</html>
